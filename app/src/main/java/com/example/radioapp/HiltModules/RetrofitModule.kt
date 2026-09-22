@@ -1,5 +1,6 @@
 package com.example.radioapp.HiltModules
 
+import com.example.radioapp.data.remote.RadioBrowserApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,16 +17,16 @@ object RetrofitModule {
     @Singleton
     fun provideRetrofit(): Retrofit {
         return Retrofit.Builder()
-            .baseUrl("https://example.com/")
+            .baseUrl("https://de1.api.radio-browser.info/")
             .addConverterFactory(GsonConverterFactory.create())
             .build()
     }
 
-    /*@Provides
+    @Provides
     @Singleton
-    fun provideUserApi(
+    fun provideRadioBrowserApiService(
         retrofit: Retrofit
-    ): UserApi {
-        return retrofit.create(UserApi::class.java)
-    }*/
+    ): RadioBrowserApi {
+        return retrofit.create(RadioBrowserApi::class.java)
+    }
 }

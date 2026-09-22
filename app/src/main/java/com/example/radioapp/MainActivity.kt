@@ -1,53 +1,133 @@
 package com.example.radioapp
 
-import android.util.Log
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import com.example.radioapp.ViewModels.HomeViewModel
-import com.example.radioapp.composables.ExpandablePlayer
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.radioapp.composables.BrowseScreen
+import com.example.radioapp.composables.HomeScreen
+import com.example.radioapp.ui.theme.RadioAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: HomeViewModel by viewModels()
-
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    // Put the player at the bottom of a normal screen,
-                    // like you would host a mini player above bottom nav.
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .background(Color(0xFF1E1E1E)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("Your app content here", color = Color.White)
-                            }
-                        }
-                        Log.d("MainActivity", "onCreate: "+viewModel.retrofit.toString())
-                        /*ExpandablePlayer(
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                        )*/
-                    }
-                }
+            RadioAppTheme {
+                RadioApp()
             }
         }
     }
 }
 
+@Composable
+@Preview
+fun RadioApp() {
+
+    val navController = rememberNavController()
+
+    val navItems = listOf(
+        BottomNavItem(
+            route = "home",
+            label = "Home",
+            icon = Icons.Default.Home
+        ),
+        BottomNavItem(
+            route = "browse",
+            label = "Browse",
+            icon = Icons.Default.Search
+        ),
+        BottomNavItem(
+            route = "favorites",
+            label = "Favorites",
+            icon = Icons.Default.Favorite
+        )
+    )
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+
+    val currentRoute =
+        navBackStackEntry?.destination?.route
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                navItems.forEach { item ->
+
+                    NavigationBarItem(
+                        selected = currentRoute == item.route,
+
+                        onClick = {
+                            navController.navigate(item.route) {
+                                popUpTo(
+                                    navController.graph.startDestinationId
+                                ) {
+                                    saveState = true
+                                }
+
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+
+                        icon = {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label
+                            )
+                        },
+
+                        label = {
+                            Text(item.label)
+                        }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+
+        NavHost(
+            navController = navController,
+            startDestination = "home",
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable("home") {
+                HomeScreen()
+            }
+
+            composable("browse") {
+                BrowseScreen()
+            }
+
+            composable("favorites") {
+                Text("Favorites")
+            }
+        }
+    }
+}
+
+data class BottomNavItem(
+    val route: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)

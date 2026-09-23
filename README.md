@@ -19,20 +19,20 @@ The application follows the **MVVM (Model-View-ViewModel)** architecture pattern
 ```mermaid
 graph TD
     subgraph Presentation Layer
-        UI[Jetpack Compose UI<br/>(Activities & Screens)]
-        VM[ViewModels<br/>(Home, Browse, Favorites)]
+        UI["Jetpack Compose UI (Activities & Screens)"]
+        VM["ViewModels (Home, Browse, Favorites)"]
     end
 
     subgraph Audio Engine Layer
-        RPM[RadioPlayerManager<br/>(Playback State & Logic)]
-        Exo[Media3 ExoPlayer]
-        Service[RadioPlayerService<br/>(MediaSessionService)]
+        RPM["RadioPlayerManager (Playback State & Logic)"]
+        Exo["Media3 ExoPlayer"]
+        Service["RadioPlayerService (MediaSessionService)"]
     end
 
     subgraph Data Layer
-        Repo[Repository<br/>(Data Management)]
-        API[Radio-Browser API<br/>(Remote Source)]
-        DB[(Local Database<br/>Favorites)]
+        Repo["Repository (Data Management)"]
+        API["Radio-Browser API (Remote Source)"]
+        DB["Local Database (Favorites)"]
     end
 
     UI -- "Observes StateFlow / Triggers Actions" --> VM

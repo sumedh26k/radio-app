@@ -128,7 +128,7 @@ class RadioPlayerManager @Inject constructor(
                 )
                 pendingMediaItems?.let { items ->
                     Log.d("RadioPlayerManager", "Playing pending items: ${items.size}")
-                    controller?.setMediaItems(items, pendingIndex, 0)
+                    controller?.setMediaItems(items, pendingIndex, androidx.media3.common.C.TIME_UNSET)
                     controller?.prepare()
                     controller?.play()
                     pendingMediaItems = null
@@ -191,7 +191,7 @@ class RadioPlayerManager @Inject constructor(
             pendingIndex = safeIndex
         } else {
             Log.d("RadioPlayerManager", "Playing ${mediaItems.size} items at index $safeIndex")
-            controller?.setMediaItems(mediaItems, safeIndex, 0)
+            controller?.setMediaItems(mediaItems, safeIndex, androidx.media3.common.C.TIME_UNSET)
             controller?.prepare()
             controller?.play()
         }

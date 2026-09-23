@@ -26,7 +26,45 @@ class RadioPlayerService : MediaSessionService() {
                 5000   // Min buffer to resume playback after rebuffer
             ).build()
 
+        val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this)
+        
+        val customMediaSourceFactory = object : androidx.media3.exoplayer.source.MediaSource.Factory {
+            private val hlsFactory = androidx.media3.exoplayer.hls.HlsMediaSource.Factory(dataSourceFactory)
+            private val progressiveFactory = androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory)
+
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+            override fun setDrmSessionManagerProvider(drmSessionManagerProvider: androidx.media3.exoplayer.drm.DrmSessionManagerProvider): androidx.media3.exoplayer.source.MediaSource.Factory {
+                hlsFactory.setDrmSessionManagerProvider(drmSessionManagerProvider)
+                progressiveFactory.setDrmSessionManagerProvider(drmSessionManagerProvider)
+                return this
+            }
+
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+            override fun setLoadErrorHandlingPolicy(loadErrorHandlingPolicy: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy): androidx.media3.exoplayer.source.MediaSource.Factory {
+                hlsFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+                progressiveFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+                return this
+            }
+
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+            override fun getSupportedTypes(): IntArray {
+                return intArrayOf(C.TYPE_HLS, C.TYPE_OTHER)
+            }
+
+            @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+            override fun createMediaSource(mediaItem: androidx.media3.common.MediaItem): androidx.media3.exoplayer.source.MediaSource {
+                val uri = mediaItem.localConfiguration?.uri ?: android.net.Uri.EMPTY
+                val type = androidx.media3.common.util.Util.inferContentType(uri)
+                return if (type == C.TYPE_HLS) {
+                    hlsFactory.createMediaSource(mediaItem)
+                } else {
+                    progressiveFactory.createMediaSource(mediaItem)
+                }
+            }
+        }
+
         exoPlayer = ExoPlayer.Builder(this, renderersFactory)
+            .setMediaSourceFactory(customMediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(
                 AudioAttributes.Builder()

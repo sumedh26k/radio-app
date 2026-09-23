@@ -21,6 +21,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.radioapp.composables.BrowseScreen
 import com.example.radioapp.composables.FavoritesScreen
 import com.example.radioapp.composables.HomeScreen
@@ -70,74 +80,102 @@ fun RadioApp() {
     val currentRoute =
         navBackStackEntry?.destination?.route
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                navItems.forEach { item ->
+    val homeViewModel: com.example.radioapp.ViewModels.HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val favoritesViewModel: com.example.radioapp.ViewModels.FavoritesViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    
+    val currentStation by homeViewModel.playerManager.currentStation.collectAsStateWithLifecycle()
+    val isPlaying by homeViewModel.playerManager.isPlaying.collectAsStateWithLifecycle()
+    val hasNext by homeViewModel.playerManager.hasNext.collectAsStateWithLifecycle()
+    val hasPrevious by homeViewModel.playerManager.hasPrevious.collectAsStateWithLifecycle()
+    val isQueueActive by homeViewModel.playerManager.isQueueActive.collectAsStateWithLifecycle()
 
-                    NavigationBarItem(
-                        selected = currentRoute == item.route,
+    val isFavorite by androidx.compose.runtime.produceState(initialValue = false, currentStation) {
+        val station = currentStation
+        if (station != null) {
+            val uuid = station.stationuuid ?: station.url_resolved ?: station.url ?: ""
+            favoritesViewModel.isFavorite(uuid).collect {
+                value = it
+            }
+        } else {
+            value = false
+        }
+    }
 
-                        onClick = {
-                            navController.navigate(item.route) {
-                                popUpTo(
-                                    navController.graph.startDestinationId
-                                ) {
-                                    saveState = true
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp
+                ) {
+                    navItems.forEach { item ->
+                        NavigationBarItem(
+                            selected = currentRoute == item.route,
+                            onClick = {
+                                navController.navigate(item.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-
-                        icon = {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label
+                            },
+                            icon = { Icon(imageVector = item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) },
+                            colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        },
-
-                        label = {
-                            Text(item.label)
-                        }
-                    )
+                        )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-
-        NavHost(
-            navController = navController,
-            startDestination = "home",
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable("home") {
-                HomeScreen()
-            }
-
-            composable("browse") {
-                BrowseScreen(
-                    onNavigateToGenre = { genre ->
-                        navController.navigate("genreDetail/$genre") {
-                            launchSingleTop = true
-                        }
+        ) { innerPadding ->
+            Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = "home"
+                ) {
+                    composable("home") { HomeScreen() }
+                    composable("browse") {
+                        BrowseScreen(onNavigateToGenre = { genre ->
+                            navController.navigate("genreDetail/$genre") { launchSingleTop = true }
+                        })
                     }
-                )
-            }
+                    composable("favorites") { FavoritesScreen() }
+                    composable(
+                        route = "genreDetail/{genre}",
+                        arguments = listOf(androidx.navigation.navArgument("genre") { type = androidx.navigation.NavType.StringType })
+                    ) { backStackEntry ->
+                        val genre = backStackEntry.arguments?.getString("genre") ?: ""
+                        com.example.radioapp.composables.GenreDetailScreen(
+                            onNavigateBack = { navController.popBackStack() }
+                        )
+                    }
+                }
 
-            composable("favorites") {
-                FavoritesScreen()
-            }
-            
-            composable(
-                route = "genreDetail/{genre}",
-                arguments = listOf(androidx.navigation.navArgument("genre") { type = androidx.navigation.NavType.StringType })
-            ) { backStackEntry ->
-                val genre = backStackEntry.arguments?.getString("genre") ?: ""
-                com.example.radioapp.composables.GenreDetailScreen(
-                    onNavigateBack = { navController.popBackStack() }
-                )
+                val station = currentStation
+                if (station != null) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                    ) {
+                        com.example.radioapp.composables.ExpandablePlayer(
+                            station = station,
+                            isPlaying = isPlaying,
+                            onPlayPause = { homeViewModel.playerManager.playPause() },
+                            onNext = { homeViewModel.playerManager.skipToNext() },
+                            onPrevious = { homeViewModel.playerManager.skipToPrevious() },
+                            hasNext = hasNext,
+                            hasPrevious = hasPrevious,
+                            isQueueActive = isQueueActive,
+                            isFavorite = isFavorite,
+                            onToggleFavorite = { favoritesViewModel.toggleFavorite(station, isFavorite) },
+                            expandedHeight = this.maxHeight
+                        )
+                    }
+                }
             }
         }
     }

@@ -122,21 +122,6 @@ fun FavoritesScreen(
                 }
             }
 
-            if (currentStation != null) {
-                ExpandablePlayer(
-                    station = currentStation!!,
-                    isPlaying = isPlaying,
-                    onPlayPause = { viewModel.playerManager.playPause() },
-                    onNext = { viewModel.playerManager.skipToNext() },
-                    onPrevious = { viewModel.playerManager.skipToPrevious() },
-                    hasNext = viewModel.playerManager.hasNext.collectAsStateWithLifecycle().value,
-                    hasPrevious = viewModel.playerManager.hasPrevious.collectAsStateWithLifecycle().value,
-                    isQueueActive = viewModel.playerManager.isQueueActive.collectAsStateWithLifecycle().value,
-                    isFavorite = isFavorite,
-                    onToggleFavorite = { viewModel.toggleFavorite(currentStation!!, isFavorite) },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
         }
     }
 }

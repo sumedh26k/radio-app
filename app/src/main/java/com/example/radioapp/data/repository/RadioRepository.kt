@@ -90,4 +90,13 @@ data class HomeData(
             Result.failure(e)
         }
     }
+
+    suspend fun getStationsByGenrePaginated(genre: String, offset: Int, limit: Int): Result<List<RadioStation>> = withContext(Dispatchers.IO) {
+        try {
+            val stations = api.searchStations(tag = genre, name = "", offset = offset, limit = limit)
+            Result.success(stations)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

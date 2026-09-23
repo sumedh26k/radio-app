@@ -160,8 +160,8 @@ fun HomeScreen(
                                     Text(
                                         text = genre.replaceFirstChar { it.uppercase() },
                                         color = MaterialTheme.colorScheme.onBackground,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                                     )
                                     
                                     LazyRow(
@@ -213,22 +213,6 @@ fun HomeScreen(
             // End of inner Box
             }
 
-            // Still inside outer Box (which has BoxScope)
-            if (currentStation != null) {
-                ExpandablePlayer(
-                    station = currentStation!!,
-                    isPlaying = isPlaying,
-                    onPlayPause = { viewModel.playerManager.playPause() },
-                    onNext = { viewModel.playerManager.skipToNext() },
-                    onPrevious = { viewModel.playerManager.skipToPrevious() },
-                    hasNext = hasNext,
-                    hasPrevious = hasPrevious,
-                    isQueueActive = viewModel.playerManager.isQueueActive.collectAsStateWithLifecycle().value,
-                    isFavorite = isFavorite,
-                    onToggleFavorite = { favoritesViewModel.toggleFavorite(currentStation!!, isFavorite) },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
         } // End of outer Box
     } // End of Scaffold content lambda
 } // End of HomeScreen
@@ -248,12 +232,7 @@ fun Header(totalStations: Int) {
             color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "$totalStations stations available",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Spacer(modifier = Modifier.height(16.dp))
         Spacer(modifier = Modifier.height(40.dp))
     }
 }
@@ -290,14 +269,7 @@ fun HeaderPlaceholder() {
                 .clip(RoundedCornerShape(8.dp))
                 .shimmer()
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .width(120.dp)
-                .height(20.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .shimmer()
-        )
+        Spacer(modifier = Modifier.height(16.dp))
         Spacer(modifier = Modifier.height(40.dp))
     }
 }

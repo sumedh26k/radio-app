@@ -9,7 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -75,34 +77,57 @@ fun GenreDetailScreen(
                     )
                 }
                 is GenreDetailUiState.Success -> {
-                    LazyColumn(
+                    val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+
+                    LaunchedEffect(listState) {
+                        androidx.compose.runtime.snapshotFlow {
+                            val layoutInfo = listState.layoutInfo
+                            val totalItemsNumber = layoutInfo.totalItemsCount
+                            val lastVisibleItemIndex = (layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) + 1
+
+                            lastVisibleItemIndex > (totalItemsNumber - 4) // Load more when 4 items away from end
+                        }.collect { shouldLoadMore ->
+                            if (shouldLoadMore) {
+                                viewModel.loadMoreStations()
+                            }
+                        }
+                    }
+                    
+                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp)
                     ) {
-                        item {
-                            Text(
-                                text = "${state.stations.size} Stations",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                modifier = Modifier.padding(bottom = 16.dp)
-                            )
-                        }
+                        // Removed stations size text
                         
                         itemsIndexed(state.stations) { index, station ->
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 8.dp)
                                     .clickable {
                                         android.util.Log.d("GenreDetailScreen", "Clicked station: ${station.name} at index $index")
                                         viewModel.playerManager.playList(state.stations, index)
                                     }
                             ) {
-                                StationItem(station = station)
+                                BrowseStationItem(station = station)
                             }
                         }
                         
-                        item { Spacer(modifier = Modifier.height(80.dp)) }
+                        if (state.isLoadingMore) {
+                            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(32.dp),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            Spacer(modifier = Modifier.height(80.dp))
+                        }
                     }
                 }
                 is GenreDetailUiState.Error -> {
@@ -115,21 +140,6 @@ fun GenreDetailScreen(
                 }
             }
             
-            if (currentStation != null) {
-                ExpandablePlayer(
-                    station = currentStation!!,
-                    isPlaying = isPlaying,
-                    onPlayPause = { viewModel.playerManager.playPause() },
-                    onNext = { viewModel.playerManager.skipToNext() },
-                    onPrevious = { viewModel.playerManager.skipToPrevious() },
-                    hasNext = hasNext,
-                    hasPrevious = hasPrevious,
-                    isQueueActive = viewModel.playerManager.isQueueActive.collectAsStateWithLifecycle().value,
-                    isFavorite = isFavorite,
-                    onToggleFavorite = { favoritesViewModel.toggleFavorite(currentStation!!, isFavorite) },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
         }
     }
 }

@@ -102,13 +102,13 @@ fun ExpandablePlayer(
     isQueueActive: Boolean = false,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expandedHeight: Dp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
 ) {
     val collapsedHeight = 72.dp
-    val expandedHeight = LocalConfiguration.current.screenHeightDp.dp
 
-    val collapsedPx = with(LocalDensity.current) { collapsedHeight.toPx() }
-    val expandedPx = with(LocalDensity.current) { expandedHeight.toPx() }
+    val collapsedPx = with(androidx.compose.ui.platform.LocalDensity.current) { collapsedHeight.toPx() }
+    val expandedPx = with(androidx.compose.ui.platform.LocalDensity.current) { expandedHeight.toPx() }
 
     val draggableState = rememberPlayerDraggableState(collapsedPx, expandedPx)
     val scope = rememberCoroutineScope()
@@ -116,8 +116,12 @@ fun ExpandablePlayer(
     val progress by remember {
         derivedStateOf {
             val offset = draggableState.offset
-            val range = expandedPx - collapsedPx
-            (-offset / range).coerceIn(0f, 1f)
+            if (offset.isNaN()) {
+                0f
+            } else {
+                val range = expandedPx - collapsedPx
+                if (range == 0f) 0f else (-offset / range).coerceIn(0f, 1f)
+            }
         }
     }
 
@@ -142,40 +146,40 @@ fun ExpandablePlayer(
             .background(brush = backgroundBrush)
             .anchoredDraggable(draggableState, Orientation.Vertical)
     ) {
-        MiniPlayerContent(
-            station = station,
-            isPlaying = isPlaying,
-            onPlayPause = onPlayPause,
-            modifier = Modifier
-                .graphicsLayer { alpha = 1f - progress }
-                .align(Alignment.TopCenter),
-            onClick = {
-                scope.launch { draggableState.animateTo(PlayerState.Expanded) }
-            }
-        )
-
-        ExpandedPlayerContent(
-            station = station,
-            isPlaying = isPlaying,
-            onPlayPause = onPlayPause,
-            onNext = onNext,
-            onPrevious = onPrevious,
-            hasNext = hasNext,
-            hasPrevious = hasPrevious,
-            isQueueActive = isQueueActive,
-            isFavorite = isFavorite,
-            onToggleFavorite = onToggleFavorite,
-            modifier = Modifier.graphicsLayer {
-                alpha = progress
-                if (progress < 0.5f) {
-                    scaleX = 0f
-                    scaleY = 0f
+        if (progress < 1f) {
+            MiniPlayerContent(
+                station = station,
+                isPlaying = isPlaying,
+                onPlayPause = onPlayPause,
+                modifier = Modifier
+                    .graphicsLayer { alpha = 1f - progress }
+                    .align(Alignment.TopCenter),
+                onClick = {
+                    scope.launch { draggableState.animateTo(PlayerState.Expanded) }
                 }
-            },
-            onCollapse = {
-                scope.launch { draggableState.animateTo(PlayerState.Collapsed) }
-            }
-        )
+            )
+        }
+
+        if (progress > 0f) {
+            ExpandedPlayerContent(
+                station = station,
+                isPlaying = isPlaying,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                hasNext = hasNext,
+                hasPrevious = hasPrevious,
+                isQueueActive = isQueueActive,
+                isFavorite = isFavorite,
+                onToggleFavorite = onToggleFavorite,
+                modifier = Modifier.graphicsLayer {
+                    alpha = progress
+                },
+                onCollapse = {
+                    scope.launch { draggableState.animateTo(PlayerState.Collapsed) }
+                }
+            )
+        }
     }
 }
 

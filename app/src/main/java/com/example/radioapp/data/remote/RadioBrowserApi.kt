@@ -34,9 +34,11 @@ interface RadioBrowserApi {
     
     @GET("json/stations/search")
     suspend fun searchStations(
-        @Query("name") name: String,
+        @Query("name") name: String = "",
+        @Query("tag") tag: String? = null,
         @Query("country") country: String = "India",
         @Query("limit") limit: Int = 100,
+        @Query("offset") offset: Int = 0,
         @Query("order") order: String = "votes",
         @Query("reverse") reverse: Boolean = true,
         @Query("hidebroken") hideBroken: Boolean = true

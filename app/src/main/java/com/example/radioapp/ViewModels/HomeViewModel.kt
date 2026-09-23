@@ -21,6 +21,8 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     fun getStationsList() {
+        if (_uiState.value is HomeUiState.Success) return
+        
         viewModelScope.launch {
             _uiState.value = HomeUiState.Loading
             

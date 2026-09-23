@@ -116,13 +116,12 @@ fun BrowseScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 8.dp)
                                         .clickable {
                                             android.util.Log.d("BrowseScreen", "Clicked station: ${station.name}")
                                             viewModel.playerManager.playStation(station)
                                         }
                                 ) {
-                                    StationItem(station = station)
+                                    SearchStationItem(station = station)
                                 }
                             }
                         }

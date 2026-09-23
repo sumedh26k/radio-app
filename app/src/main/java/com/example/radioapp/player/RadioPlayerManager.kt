@@ -63,13 +63,22 @@ class RadioPlayerManager @Inject constructor(
                     Log.d("RadioPlayerManager", "Controller initialized: $controller")
                     controller?.addListener(
                     object : Player.Listener {
-                        override fun onIsPlayingChanged(isPlaying: Boolean) {
-                            _isPlaying.value = isPlaying
+                        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                            _isPlaying.value = playWhenReady
+                        }
+                        
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED) {
+                                _isPlaying.value = false
+                            }
                         }
                         
                         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                             super.onPlayerError(error)
                             Log.e("RadioPlayerManager", "ExoPlayer error: ${error.message}", error)
+                            Log.w("RadioPlayerManager", "FALLBACK TRIGGERED: Attempting automatic reconnect after error.")
+                            controller?.prepare()
+                            controller?.play()
                         }
 
                         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -86,6 +95,15 @@ class RadioPlayerManager @Inject constructor(
                         override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
                             super.onAvailableCommandsChanged(availableCommands)
                             updateNextPrevState()
+                        }
+                        
+                        override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+                            super.onPlaybackParametersChanged(playbackParameters)
+                            if (playbackParameters.speed != 1.0f) {
+                                Log.w("RadioPlayerManager", "FALLBACK TRIGGERED: ExoPlayer sped up to ${playbackParameters.speed}x. Forcing back to 1.0x and reconnecting.")
+                                controller?.playbackParameters = androidx.media3.common.PlaybackParameters(1.0f)
+                                controller?.seekToDefaultPosition()
+                            }
                         }
                     }
                 )
@@ -162,12 +180,16 @@ class RadioPlayerManager @Inject constructor(
 
     fun playPause() {
         controller?.let {
-            if (it.playbackState == Player.STATE_IDLE || it.playbackState == Player.STATE_ENDED) {
-                it.prepare()
-            }
-            if (it.isPlaying) {
+            Log.d("RadioPlayerManager", "playPause called. playWhenReady=${it.playWhenReady}, state=${it.playbackState}")
+            if (it.playWhenReady) {
+                Log.d("RadioPlayerManager", "Pausing and stopping to prevent stale buffer glitches")
                 it.pause()
+                it.stop()
             } else {
+                Log.d("RadioPlayerManager", "Resuming playback. Preparing if needed.")
+                if (it.playbackState == Player.STATE_IDLE || it.playbackState == Player.STATE_ENDED) {
+                    it.prepare()
+                }
                 it.play()
             }
         }

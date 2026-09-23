@@ -10,6 +10,35 @@ interface RadioBrowserApi {
     @GET("json/stations/bycountry/{country}")
     suspend fun getStationsByCountry(
         @Path("country") country: String,
-        @Query("hidebroken") hideBroken: Boolean
+        @Query("limit") limit: Int = 500,
+        @Query("order") order: String = "votes",
+        @Query("reverse") reverse: Boolean = true,
+        @Query("hidebroken") hideBroken: Boolean = true
+    ): List<RadioStation>
+
+    @GET("json/stations/bytag/{tag}")
+    suspend fun getTopStationsByTag(
+        @Path("tag") tag: String,
+        @Query("limit") limit: Int = 30,
+        @Query("order") order: String = "votes",
+        @Query("reverse") reverse: Boolean = true,
+        @Query("hidebroken") hideBroken: Boolean = true
+    ): List<RadioStation>
+
+    @GET("json/tags")
+    suspend fun getTags(
+        @Query("order") order: String = "stationcount",
+        @Query("reverse") reverse: Boolean = true,
+        @Query("limit") limit: Int = 10
+    ): List<com.example.radioapp.data.models.Tag>
+    
+    @GET("json/stations/search")
+    suspend fun searchStations(
+        @Query("name") name: String,
+        @Query("country") country: String = "India",
+        @Query("limit") limit: Int = 100,
+        @Query("order") order: String = "votes",
+        @Query("reverse") reverse: Boolean = true,
+        @Query("hidebroken") hideBroken: Boolean = true
     ): List<RadioStation>
 }

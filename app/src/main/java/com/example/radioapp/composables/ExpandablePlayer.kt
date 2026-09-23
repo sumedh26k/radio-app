@@ -2,6 +2,8 @@ package com.example.radioapp.composables
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -28,10 +30,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -41,25 +49,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
-// ============================================================
-// STATES
-// ============================================================
 enum class PlayerState { Collapsed, Expanded }
 
-// ============================================================
-// DRAG STATE HOLDER
-// ============================================================
 @Composable
 fun rememberPlayerDraggableState(
     collapsedHeightPx: Float,
@@ -81,14 +89,22 @@ fun rememberPlayerDraggableState(
     }
 }
 
-// ============================================================
-// MAIN PLAYER COMPOSABLE
-// ============================================================
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
-fun ExpandablePlayer(modifier: Modifier = Modifier) {
-
-    val collapsedHeight = 64.dp
+fun ExpandablePlayer(
+    station: com.example.radioapp.data.models.RadioStation,
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    hasNext: Boolean,
+    hasPrevious: Boolean,
+    isQueueActive: Boolean = false,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val collapsedHeight = 72.dp
     val expandedHeight = LocalConfiguration.current.screenHeightDp.dp
 
     val collapsedPx = with(LocalDensity.current) { collapsedHeight.toPx() }
@@ -107,19 +123,29 @@ fun ExpandablePlayer(modifier: Modifier = Modifier) {
 
     val currentHeight: Dp = lerp(collapsedHeight, expandedHeight, progress)
 
-    // Collapse on back press when expanded
     BackHandler(enabled = progress > 0.5f) {
         scope.launch { draggableState.animateTo(PlayerState.Collapsed) }
     }
+
+    // Modern dynamic gradient background
+    val backgroundBrush = Brush.verticalGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.background
+        )
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(currentHeight)
-            .background(Color(0xFF121212))
+            .background(brush = backgroundBrush)
             .anchoredDraggable(draggableState, Orientation.Vertical)
     ) {
         MiniPlayerContent(
+            station = station,
+            isPlaying = isPlaying,
+            onPlayPause = onPlayPause,
             modifier = Modifier
                 .graphicsLayer { alpha = 1f - progress }
                 .align(Alignment.TopCenter),
@@ -129,7 +155,23 @@ fun ExpandablePlayer(modifier: Modifier = Modifier) {
         )
 
         ExpandedPlayerContent(
-            modifier = Modifier.graphicsLayer { alpha = progress },
+            station = station,
+            isPlaying = isPlaying,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            hasNext = hasNext,
+            hasPrevious = hasPrevious,
+            isQueueActive = isQueueActive,
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
+            modifier = Modifier.graphicsLayer {
+                alpha = progress
+                if (progress < 0.5f) {
+                    scaleX = 0f
+                    scaleY = 0f
+                }
+            },
             onCollapse = {
                 scope.launch { draggableState.animateTo(PlayerState.Collapsed) }
             }
@@ -137,23 +179,20 @@ fun ExpandablePlayer(modifier: Modifier = Modifier) {
     }
 }
 
-// ============================================================
-// MINI PLAYER UI (collapsed bar)
-// ============================================================
 @Composable
 fun MiniPlayerContent(
+    station: com.example.radioapp.data.models.RadioStation,
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    // Outer Box gives us a BoxScope, so matchParentSize() below is valid.
-    // The background tap-target sits UNDER the Row (added first = drawn first/bottom),
-    // and the Row's own controls (play button) sit on top and still get their own clicks.
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(72.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        // Invisible full-size layer that catches taps anywhere on the bar
         Spacer(
             modifier = Modifier
                 .matchParentSize()
@@ -163,31 +202,67 @@ fun MiniPlayerContent(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val radioPainter = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.Radio)
+
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF3A3A3A))
-            )
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!station.favicon.isNullOrEmpty()) {
+                    AsyncImage(
+                        model = station.favicon,
+                        contentDescription = station.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        placeholder = radioPainter,
+                        error = radioPainter
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Radio,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxSize(0.6f)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text("Song Title", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("Artist Name", color = Color.Gray, fontSize = 13.sp)
+                Text(
+                    text = station.name?.trim() ?: "Unknown station",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() } ?: "Radio",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
-            IconButton(onClick = { /* play/pause */ }) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White)
+            IconButton(onClick = onPlayPause) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
-// Small helper so tapping the bar doesn't show a ripple over your controls
 @Composable
 fun Modifier.clickableWithoutRipple(onClick: () -> Unit): Modifier = this.then(
     Modifier.clickable(
@@ -196,11 +271,18 @@ fun Modifier.clickableWithoutRipple(onClick: () -> Unit): Modifier = this.then(
     ) { onClick() }
 )
 
-// ============================================================
-// EXPANDED PLAYER UI (full screen)
-// ============================================================
 @Composable
 fun ExpandedPlayerContent(
+    station: com.example.radioapp.data.models.RadioStation,
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    hasNext: Boolean,
+    hasPrevious: Boolean,
+    isQueueActive: Boolean,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     onCollapse: () -> Unit
 ) {
@@ -209,58 +291,142 @@ fun ExpandedPlayerContent(
             .fillMaxSize()
             .padding(24.dp)
     ) {
-        IconButton(onClick = onCollapse) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Collapse", tint = Color.White)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onCollapse) {
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Collapse", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+            }
         }
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(32.dp))
+
+        val radioPainter = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Rounded.Radio)
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF3A3A3A)),
+                .shadow(elevation = 24.dp, shape = RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Text("Album Art", color = Color.Gray)
+            if (!station.favicon.isNullOrEmpty()) {
+                AsyncImage(
+                    model = station.favicon,
+                    contentDescription = station.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    placeholder = radioPainter,
+                    error = radioPainter
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.Radio,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxSize(0.5f)
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text("Song Title", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Artist Name", color = Color.Gray, fontSize = 16.sp)
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Slider(
-            value = 0.3f,
-            onValueChange = {},
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(48.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { /* previous */ }) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Previous", tint = Color.White)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = station.name?.trim() ?: "Unknown station",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = station.tags?.trim() ?: "Radio",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    fontSize = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Spacer(modifier = Modifier.width(24.dp))
+            
+            // Animated Favorite Heart
+            val heartScale by animateFloatAsState(if (isFavorite) 1.2f else 1.0f, label = "heartScale")
+            val heartColor by animateColorAsState(if (isFavorite) Color.Red else MaterialTheme.colorScheme.onSurfaceVariant, label = "heartColor")
+            
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.scale(heartScale)) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = heartColor,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 48.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isQueueActive) {
+                IconButton(
+                    onClick = onPrevious,
+                    enabled = hasPrevious,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = if (hasPrevious) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.size(56.dp))
+            }
+            
             IconButton(
-                onClick = { /* play/pause */ },
+                onClick = onPlayPause,
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(88.dp)
+                    .shadow(8.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.primary)
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.Black)
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(48.dp)
+                )
             }
-            Spacer(modifier = Modifier.width(24.dp))
-            IconButton(onClick = { /* next */ }) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Next", tint = Color.White)
+            
+            if (isQueueActive) {
+                IconButton(
+                    onClick = onNext,
+                    enabled = hasNext,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = "Next",
+                        tint = if (hasNext) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.size(56.dp))
             }
         }
     }

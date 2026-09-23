@@ -2,8 +2,8 @@ package com.example.radioapp.ViewModels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.radioapp.data.models.RadioStation
-import com.example.radioapp.data.remote.RadioBrowserApi
+import com.example.radioapp.data.repository.RadioRepository
+import com.example.radioapp.player.RadioPlayerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,16 +13,24 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val api: RadioBrowserApi
+    private val repository: RadioRepository,
+    val playerManager: RadioPlayerManager
 ) : ViewModel() {
 
-    private val _stations = MutableStateFlow<List<RadioStation>>(emptyList())
-
-    val stations: StateFlow<List<RadioStation>> = _stations.asStateFlow()
+    private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
+    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     fun getStationsList() {
         viewModelScope.launch {
-            _stations.value = api.getStationsByCountry("India", hideBroken = true)
+            _uiState.value = HomeUiState.Loading
+            
+            val result = repository.getHomeData()
+            
+            if (result.isSuccess) {
+                _uiState.value = HomeUiState.Success(result.getOrDefault(com.example.radioapp.data.repository.RadioRepository.HomeData(emptyList(), emptyList(), emptyMap())))
+            } else {
+                _uiState.value = HomeUiState.Error(result.exceptionOrNull()?.message ?: "An unknown error occurred")
+            }
         }
     }
 }

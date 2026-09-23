@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.radioapp.composables.BrowseScreen
+import com.example.radioapp.composables.FavoritesScreen
 import com.example.radioapp.composables.HomeScreen
 import com.example.radioapp.ui.theme.RadioAppTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -116,11 +117,27 @@ fun RadioApp() {
             }
 
             composable("browse") {
-                BrowseScreen()
+                BrowseScreen(
+                    onNavigateToGenre = { genre ->
+                        navController.navigate("genreDetail/$genre") {
+                            launchSingleTop = true
+                        }
+                    }
+                )
             }
 
             composable("favorites") {
-                Text("Favorites")
+                FavoritesScreen()
+            }
+            
+            composable(
+                route = "genreDetail/{genre}",
+                arguments = listOf(androidx.navigation.navArgument("genre") { type = androidx.navigation.NavType.StringType })
+            ) { backStackEntry ->
+                val genre = backStackEntry.arguments?.getString("genre") ?: ""
+                com.example.radioapp.composables.GenreDetailScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
         }
     }

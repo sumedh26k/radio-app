@@ -74,76 +74,97 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val isAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-            ) {
-            when (val state = uiState) {
-                is HomeUiState.Loading -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = false
-                    ) {
-                        item { HeaderPlaceholder() }
-                        items(4) { GenreRowPlaceholder() }
-                    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (val state = uiState) {
+            is HomeUiState.Loading -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = false
+                ) {
+                    item { HeaderPlaceholder() }
+                    items(4) { GenreRowPlaceholder() }
                 }
-                
-                is HomeUiState.Success -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        state = listState
-                    ) {
-                        item {
-                            val totalStations = state.homeData.genres.values.sumOf { it.size } + state.homeData.hottest.size + state.homeData.mostVoted.size
-                            Header(totalStations = totalStations)
-                        }
+            }
+            
+            is HomeUiState.Success -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState
+                ) {
+                    item {
+                        val totalStations = state.homeData.genres.values.sumOf { it.size } + state.homeData.hottest.size + state.homeData.mostVoted.size
+                        Header(totalStations = totalStations)
+                    }
 
-                        if (state.homeData.hottest.isNotEmpty()) {
+                    if (state.homeData.hottest.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Hottest Stations",
+                                color = MaterialTheme.colorScheme.onBackground,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+                            )
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
+                            ) {
+                                item { Spacer(modifier = Modifier.width(24.dp)) }
+                                items(state.homeData.hottest) { station ->
+                                    Box(modifier = Modifier.clickable {
+                                        android.util.Log.d("HomeScreen", "Clicked hottest station: ${station.name}")
+                                        viewModel.playerManager.playStation(station)
+                                    }) {
+                                        HottestStationItem(station = station)
+                                    }
+                                }
+                                item { Spacer(modifier = Modifier.width(8.dp)) }
+                            }
+                        }
+                    }
+
+                    if (state.homeData.mostVoted.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Most Voted",
+                                color = MaterialTheme.colorScheme.onBackground,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                            )
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
+                            ) {
+                                item { Spacer(modifier = Modifier.width(24.dp)) }
+                                items(state.homeData.mostVoted) { station ->
+                                    Box(modifier = Modifier.clickable {
+                                        android.util.Log.d("HomeScreen", "Clicked most voted station: ${station.name}")
+                                        viewModel.playerManager.playStation(station)
+                                    }) {
+                                        StationItem(station = station)
+                                    }
+                                }
+                                item { Spacer(modifier = Modifier.width(8.dp)) }
+                            }
+                        }
+                    }
+
+                    state.homeData.genres.forEach { (genre, stations) ->
+                        if (stations.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = "Hottest Stations",
+                                    text = genre.replaceFirstChar { it.uppercase() },
                                     color = MaterialTheme.colorScheme.onBackground,
                                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                                 )
+                                
                                 LazyRow(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 24.dp)
                                 ) {
                                     item { Spacer(modifier = Modifier.width(24.dp)) }
-                                    items(state.homeData.hottest) { station ->
+                                    items(stations) { station ->
                                         Box(modifier = Modifier.clickable {
-                                            android.util.Log.d("HomeScreen", "Clicked hottest station: ${station.name}")
-                                            viewModel.playerManager.playStation(station)
-                                        }) {
-                                            HottestStationItem(station = station)
-                                        }
-                                    }
-                                    item { Spacer(modifier = Modifier.width(8.dp)) }
-                                }
-                            }
-                        }
-
-                        if (state.homeData.mostVoted.isNotEmpty()) {
-                            item {
-                                Text(
-                                    text = "Most Voted",
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-                                )
-                                LazyRow(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
-                                ) {
-                                    item { Spacer(modifier = Modifier.width(24.dp)) }
-                                    items(state.homeData.mostVoted) { station ->
-                                        Box(modifier = Modifier.clickable {
-                                            android.util.Log.d("HomeScreen", "Clicked most voted station: ${station.name}")
+                                            android.util.Log.d("HomeScreen", "Clicked station: ${station.name}")
                                             viewModel.playerManager.playStation(station)
                                         }) {
                                             StationItem(station = station)
@@ -153,67 +174,36 @@ fun HomeScreen(
                                 }
                             }
                         }
-
-                        state.homeData.genres.forEach { (genre, stations) ->
-                            if (stations.isNotEmpty()) {
-                                item {
-                                    Text(
-                                        text = genre.replaceFirstChar { it.uppercase() },
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
-                                    )
-                                    
-                                    LazyRow(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(bottom = 24.dp)
-                                    ) {
-                                        item { Spacer(modifier = Modifier.width(24.dp)) }
-                                        items(stations) { station ->
-                                            Box(modifier = Modifier.clickable {
-                                                android.util.Log.d("HomeScreen", "Clicked station: ${station.name}")
-                                                viewModel.playerManager.playStation(station)
-                                            }) {
-                                                StationItem(station = station)
-                                            }
-                                        }
-                                        item { Spacer(modifier = Modifier.width(8.dp)) }
-                                    }
-                                }
-                            }
-                        }
                     }
-
-                    if (!isAtTop) {
-                        SmallStickyHeader()
-                    }
+                    
+                    val bottomPadding = if (currentStation != null) 80.dp else 16.dp
+                    item { Spacer(modifier = Modifier.height(bottomPadding)) }
                 }
-                
-                is HomeUiState.Error -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                    ) {
-                        Text(
-                            text = "Error: ${state.message}",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(horizontal = 32.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = { viewModel.getStationsList() }) {
-                            Text("Retry")
-                        }
-                    }
+
+                if (!isAtTop) {
+                    SmallStickyHeader()
                 }
             }
             
-            // End of inner Box
+            is HomeUiState.Error -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                ) {
+                    Text(
+                        text = "Error: ${state.message}",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(horizontal = 32.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = { viewModel.getStationsList() }) {
+                        Text("Retry")
+                    }
+                }
             }
-
-        } // End of outer Box
+        }
     } // End of Scaffold content lambda
 } // End of HomeScreen
 

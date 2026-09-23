@@ -125,8 +125,9 @@ fun GenreDetailScreen(
                             }
                         }
                         
+                        val bottomPadding = if (currentStation != null) 80.dp else 16.dp
                         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            Spacer(modifier = Modifier.height(80.dp))
+                            Spacer(modifier = Modifier.height(bottomPadding))
                         }
                     }
                 }

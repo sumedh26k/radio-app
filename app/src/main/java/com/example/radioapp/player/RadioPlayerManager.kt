@@ -75,18 +75,37 @@ class RadioPlayerManager @Inject constructor(
                         
                         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                             super.onPlayerError(error)
-                            Log.e("RadioPlayerManager", "ExoPlayer error: ${error.message}", error)
-                            Log.w("RadioPlayerManager", "FALLBACK TRIGGERED: Attempting automatic reconnect after error.")
-                            controller?.prepare()
-                            controller?.play()
+                            val currentPos = controller?.currentPosition ?: 0L
+                            if (currentPos > 5000L) {
+                                // It was playing fine, then failed (e.g. network drop). Reconnect.
+                                Log.w("RadioPlayerManager", "Network drop detected. Attempting automatic reconnect.", error)
+                                controller?.prepare()
+                                controller?.play()
+                            } else {
+                                // Stream is dead or unplayable from the start.
+                                Log.e("RadioPlayerManager", "Stream is dead or unplayable. Skipping to next.", error)
+                                if (controller?.hasNextMediaItem() == true) {
+                                    controller?.seekToNextMediaItem()
+                                    controller?.prepare()
+                                    controller?.play()
+                                } else {
+                                    _isPlaying.value = false
+                                }
+                            }
                         }
 
                         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                             super.onMediaItemTransition(mediaItem, reason)
                             mediaItem?.mediaId?.let { mediaId ->
-                                val station = currentPlaylist.find { it.stationuuid == mediaId || (it.url_resolved ?: it.url) == mediaId }
+                                val station = currentPlaylist.find {
+                                    val streamUrl = it.url_resolved?.takeIf { url -> url.isNotBlank() } ?: it.url
+                                    val expectedId = it.stationuuid?.takeIf { uuid -> uuid.isNotBlank() } ?: streamUrl
+                                    expectedId == mediaId
+                                }
                                 if (station != null) {
                                     _currentStation.value = station
+                                } else {
+                                    Log.w("RadioPlayerManager", "Station not found for mediaId: $mediaId")
                                 }
                             }
                             updateNextPrevState()
@@ -196,11 +215,23 @@ class RadioPlayerManager @Inject constructor(
     }
 
     fun skipToNext() {
-        controller?.seekToNextMediaItem()
+        controller?.let {
+            if (it.hasNextMediaItem()) {
+                it.seekToNextMediaItem()
+                it.prepare()
+                it.play()
+            }
+        }
     }
 
     fun skipToPrevious() {
-        controller?.seekToPreviousMediaItem()
+        controller?.let {
+            if (it.hasPreviousMediaItem()) {
+                it.seekToPreviousMediaItem()
+                it.prepare()
+                it.play()
+            }
+        }
     }
 
     fun stop() {

@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -341,7 +343,7 @@ fun ExpandedPlayerContent(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -352,21 +354,61 @@ fun ExpandedPlayerContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = station.tags?.trim() ?: "Radio",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    fontSize = 18.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                val metaTags = remember(station) {
+                    val list = mutableListOf<String>()
+                    if (!station.codec.isNullOrEmpty()) {
+                        val bitrateText = if (station.bitrate != null && station.bitrate > 0) " • ${station.bitrate} kbps" else ""
+                        list.add("${station.codec.uppercase()}$bitrateText")
+                    }
+                    if (!station.country.isNullOrEmpty()) {
+                        list.add(station.country)
+                    }
+                    if (!station.language.isNullOrEmpty()) {
+                        list.addAll(station.language.split(",").take(2).map { it.trim().replaceFirstChar { c -> c.uppercase() } })
+                    }
+                    if (!station.tags.isNullOrEmpty()) {
+                        list.addAll(station.tags.split(",").map { it.trim().replaceFirstChar { c -> c.uppercase() } }.filter { it.isNotEmpty() })
+                    }
+                    if (list.isEmpty()) list.add("Radio")
+                    list
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(metaTags) { tag ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
             }
             
+            Spacer(modifier = Modifier.width(16.dp))
+
             // Animated Favorite Heart
             val heartScale by animateFloatAsState(if (isFavorite) 1.2f else 1.0f, label = "heartScale")
             val heartColor by animateColorAsState(if (isFavorite) Color.Red else MaterialTheme.colorScheme.onSurfaceVariant, label = "heartColor")
             
-            IconButton(onClick = onToggleFavorite, modifier = Modifier.scale(heartScale)) {
+            IconButton(
+                onClick = onToggleFavorite, 
+                modifier = Modifier
+                    .scale(heartScale)
+                    .padding(top = 2.dp)
+            ) {
                 Icon(
                     imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     contentDescription = "Favorite",

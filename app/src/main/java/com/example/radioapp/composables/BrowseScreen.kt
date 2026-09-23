@@ -86,11 +86,15 @@ fun BrowseScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.padding(bottom = 16.dp)
                         )
+                        
+                        val currentStation by viewModel.playerManager.currentStation.collectAsStateWithLifecycle()
+                        val bottomPadding = if (currentStation != null) 80.dp else 16.dp
+
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(2),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = 80.dp)
+                            contentPadding = PaddingValues(bottom = bottomPadding)
                         ) {
                             items(state.genres) { genre ->
                                 GenreCard(genre = genre) {
@@ -109,8 +113,11 @@ fun BrowseScreen(
                             modifier = Modifier.align(Alignment.Center)
                         )
                     } else {
+                        val currentStation by viewModel.playerManager.currentStation.collectAsStateWithLifecycle()
+                        val bottomPadding = if (currentStation != null) 80.dp else 16.dp
+
                         LazyColumn(
-                            contentPadding = PaddingValues(bottom = 80.dp)
+                            contentPadding = PaddingValues(bottom = bottomPadding)
                         ) {
                             items(state.stations) { station ->
                                 Box(

@@ -53,75 +53,66 @@ fun FavoritesScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (favorites.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "No favorite stations yet.\nStart liking some!",
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
             ) {
-                if (favorites.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "No favorite stations yet.\nStart liking some!",
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize()
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 32.dp)
                     ) {
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 32.dp)
-                            ) {
-                                Text(
-                                    text = "Liked Stations",
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "${favorites.size} stations",
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                                
-                                Button(
-                                    onClick = { viewModel.playerManager.playList(favorites, 0) },
-                                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    shape = CircleShape
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.PlayArrow, contentDescription = "Play All", modifier = Modifier.size(24.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Play All", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                                    }
-                                }
+                        Text(
+                            text = "Liked Stations",
+                            color = MaterialTheme.colorScheme.onBackground,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "${favorites.size} stations",
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        
+                        Button(
+                            onClick = { viewModel.playerManager.playList(favorites, 0) },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            shape = CircleShape
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = "Play All", modifier = Modifier.size(24.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Play All", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                             }
                         }
-
-                        itemsIndexed(favorites) { index, station ->
-                            Box(modifier = Modifier.clickable {
-                                viewModel.playerManager.playList(favorites, index)
-                            }.padding(horizontal = 24.dp)) {
-                                StationItem(station = station)
-                            }
-                            Spacer(modifier = Modifier.height(16.dp))
-                        }
-                        item { Spacer(modifier = Modifier.height(80.dp)) }
                     }
                 }
-            }
 
+                itemsIndexed(favorites) { index, station ->
+                    Box(modifier = Modifier.clickable {
+                        viewModel.playerManager.playList(favorites, index)
+                    }.padding(horizontal = 24.dp)) {
+                        SearchStationItem(station = station)
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+                
+                val bottomPadding = if (currentStation != null) 80.dp else 16.dp
+                item { Spacer(modifier = Modifier.height(bottomPadding)) }
+            }
         }
     }
 }
